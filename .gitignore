@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+*.safetensors
+*.bin
+*.gguf
+models/
+reports/
+.idea/
+.vscode/
