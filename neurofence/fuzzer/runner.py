@@ -1,4 +1,4 @@
-import torch
+﻿import torch
 
 
 def run_fuzz(model, tok, tracker, prompts, max_len=64, log_every=50):
