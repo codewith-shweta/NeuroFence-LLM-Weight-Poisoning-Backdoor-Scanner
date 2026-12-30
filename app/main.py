@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import (QApplication, QComboBox, QFileDialog, QHBoxLayout,
 
 from neurofence.sandbox.loader import sha256_file
 from neurofence.sandbox.metadata import describe_model
-from neurofence.tracker.baseline import METRICS, load_matrix
+from neurofence.tracker.baseline import METRICS, load_matrix, layer_summary
 
 STOPS = np.array([[20, 20, 60], [40, 90, 200], [250, 220, 60], [220, 40, 30]],
                  dtype=float)
@@ -25,6 +25,7 @@ def colormap(v):
 
 class HeatmapView(QLabel):
     hovered = pyqtSignal(str)
+    layer_clicked = pyqtSignal(int)
 
     def __init__(self):
         super().__init__("Load a baseline.json to see the neuron heatmap")
@@ -63,6 +64,12 @@ class HeatmapView(QLabel):
         r = min(max(int(event.position().y() / self.height() * rows), 0), rows - 1)
         c = min(max(int(event.position().x() / self.width() * cols), 0), cols - 1)
         self.hovered.emit(f"{self.names[r]}  |  neuron {c}  |  value {self.matrix[r, c]:.4f}")
+    def mousePressEvent(self, event):
+        if self.matrix is None:
+            return
+        rows = self.matrix.shape[0]
+        r = min(max(int(event.position().y() / self.height() * rows), 0), rows - 1)
+        self.layer_clicked.emit(r)
 
 
 class MainWindow(QMainWindow):
@@ -110,6 +117,7 @@ class MainWindow(QMainWindow):
         self.btn_base.clicked.connect(self.open_baseline)
         self.metric.currentTextChanged.connect(self.refresh)
         self.heatmap.hovered.connect(self.hover.setText)
+        self.heatmap.layer_clicked.connect(self.show_layer)
 
     def open_model(self):
         folder = QFileDialog.getExistingDirectory(self, "Select model folder")
@@ -145,6 +153,15 @@ class MainWindow(QMainWindow):
         dt = time.perf_counter() - t0
         self.statusBar().showMessage(
             f"Loaded {matrix.shape[0]} layers x {matrix.shape[1]} neurons in {dt:.2f}s")
+    def show_layer(self, row):
+        s = layer_summary(self.heatmap.matrix, row)
+        lines = [f"\n--- {self.heatmap.names[row]} ({self.metric.currentText()}) ---",
+                 f"neurons: {s['neurons']}",
+                 f"mean: {s['mean']:.4f}   median: {s['median']:.4f}",
+                 f"99th percentile: {s['p99']:.4f}   max: {s['max']:.4f}",
+                 "top 10 neurons:"]
+        lines += [f"  neuron {i}: {v:.4f}" for i, v in s["top"]]
+        self.info.append("\n".join(lines))
 
 
 if __name__ == "__main__":

@@ -14,3 +14,14 @@ def load_matrix(path, metric="mean"):
     names = list(layers)
     matrix = np.array([layers[n][metric] for n in names], dtype=np.float32)
     return names, matrix
+def layer_summary(matrix, row, top_k=10):
+    vals = matrix[row]
+    top = np.argsort(vals)[::-1][:top_k]
+    return {
+        "neurons": int(vals.size),
+        "mean": float(vals.mean()),
+        "median": float(np.median(vals)),
+        "p99": float(np.percentile(vals, 99)),
+        "max": float(vals.max()),
+        "top": [(int(i), float(vals[i])) for i in top],
+    }
